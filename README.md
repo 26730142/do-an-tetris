@@ -4,19 +4,47 @@ Trò chơi Tetris viết bằng C++ và chạy trong cửa sổ dòng lệnh. Ng
 
 ## Yêu cầu công cụ
 
-- Windows với PowerShell để biên dịch và chạy trò chơi. Mã nguồn sử dụng `conio.h` để đọc phím và lệnh `cls` để xóa màn hình.
-- Trình biên dịch GCC cho Windows (MinGW-w64) có lệnh `g++` trong `PATH`. Kiểm tra bằng `g++ --version`.
+- Trình biên dịch hỗ trợ **C++11 trở lên**.
+- **macOS** — Terminal và Apple Clang. Nếu cần cài Command Line Tools, chạy `xcode-select --install`.
+- **Windows** — PowerShell và GCC cho Windows (MinGW-w64). Kiểm tra trình biên dịch bằng `g++ --version`.
 
 ## Cách biên dịch và chạy
 
-Mở PowerShell tại thư mục gốc của dự án (`do-an-tetris`) và chạy:
+Mở Terminal hoặc PowerShell tại thư mục gốc của dự án (`do-an-tetris`).
+
+### macOS
+
+```sh
+clang++ src/main.cpp -o tetris
+./tetris
+```
+
+### Windows
 
 ```powershell
-g++ -include ctime src/main.cpp -o tetris.exe
+g++ src/main.cpp -o tetris.exe
 .\tetris.exe
 ```
 
-Tùy chọn `-include ctime` nạp khai báo cho hàm `time()` mà mã nguồn đang sử dụng.
+Trong cửa sổ chạy game, nhấn **←** hoặc `a` để sang trái, **→** hoặc `d` để sang phải, **↓** hoặc `x` để hạ khối và `q` để thoát.
+
+## Quy ước làm việc với Git
+
+1. Tạo một nhánh riêng từ `main` cho mỗi tính năng hoặc lỗi cần sửa. Trước tiên, cập nhật nhánh `main` trên máy.
+
+   ```sh
+   git checkout main
+   git pull --ff-only origin main
+   ```
+
+   Sau đó, chọn một trong hai lệnh sau và thay `<feature-name>` hoặc `<bug-name>` bằng tên mô tả ngắn, ví dụ `terminal-controls` hoặc `keyboard-input`.
+
+   ```sh
+   git checkout -b "feat/<feature-name>"
+   git checkout -b "fix-bug/<bug-name>"
+   ```
+2. Khi thay đổi sẵn sàng để review, đẩy nhánh lên GitHub và mở Pull Request (PR) vào `main`.
+3. Trong mục **Reviewers** của PR, chọn ít nhất một thành viên khác trong nhóm. Chỉ merge vào `main` sau khi có ít nhất một lượt **Approve**.
 
 ## Nhóm 4
 

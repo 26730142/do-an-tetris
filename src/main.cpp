@@ -1,5 +1,73 @@
+#include <chrono>
+#include <cstdlib>
+#include <ctime>
 #include <iostream>
+#include <thread>
+
+#ifdef _WIN32
 #include <conio.h>
+
+int readKey() {
+    if (!_kbhit()) return -1;
+    int key = _getch();
+    if (key != 0 && key != 224) return key;
+    switch (_getch()) {
+        case 75: return 'a';
+        case 77: return 'd';
+        case 80: return 'x';
+        default: return -1;
+    }
+}
+#else
+#include <poll.h>
+#include <termios.h>
+#include <unistd.h>
+
+class TerminalInput {
+public:
+    bool enable() {
+        if (tcgetattr(STDIN_FILENO, &original) == -1) return false;
+        termios mode = original;
+        mode.c_lflag &= ~(ICANON | ECHO);
+        active = tcsetattr(STDIN_FILENO, TCSANOW, &mode) == 0;
+        return active;
+    }
+
+    ~TerminalInput() {
+        if (active) tcsetattr(STDIN_FILENO, TCSANOW, &original);
+    }
+
+private:
+    termios original{};
+    bool active = false;
+};
+
+int readKey() {
+    static int escapeBytes = 0;
+    pollfd input{STDIN_FILENO, POLLIN, 0};
+    unsigned char key;
+    if (poll(&input, 1, 0) <= 0 || read(STDIN_FILENO, &key, 1) != 1) return -1;
+
+    if (key == 27) {
+        escapeBytes = 1;
+        return -1;
+    }
+    if (escapeBytes == 1) {
+        escapeBytes = (key == '[' || key == 'O') ? 2 : 0;
+        if (escapeBytes == 2) return -1;
+    }
+    if (escapeBytes == 2) {
+        escapeBytes = 0;
+        switch (key) {
+            case 'D': return 'a';
+            case 'C': return 'd';
+            case 'B': return 'x';
+            default: return -1;
+        }
+    }
+    return key;
+}
+#endif
 
 using namespace std;
 #define H 20
@@ -103,10 +171,15 @@ void initBoard(){
             else board[i][j] = ' ';
 }
 void draw(){
+#ifdef _WIN32
     system("cls");
+#else
+    cout << "\033[H\033[J";
+#endif
 
-    for (int i = 0 ; i < H ; i++, cout<<endl)
+    for (int i = 0 ; i < H ; i++, cout<<'\n')
         for (int j = 0 ; j < W ; j++) cout<<board[i][j];
+    cout << flush;
 }
 void removeLine(){
     int i,j;
@@ -119,34 +192,55 @@ void removeLine(){
                     board[ii][jj] = board[ii-1][jj];
             i++;
             draw();
-            _sleep(200);
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
         }
     }
 }
 
 int main()
 {
+#ifndef _WIN32
+    TerminalInput terminal;
+    if (!terminal.enable()) {
+        cerr << "Run the game in a terminal.\n";
+        return 1;
+    }
+#endif
+    using Clock = std::chrono::steady_clock;
+    const std::chrono::milliseconds fallInterval(500);
     srand(time(0));
-    x = 5; y = 0; b = rand()%7;
+    x = 5; y = 1; b = rand()%7;
     initBoard();
-    while (1){
-        boardDelBlock();
-        if (kbhit()){
-            char c = getch();
-            if (c == 'a' && canMove(-1,0)) x--;
-            if (c == 'd' && canMove( 1,0)) x++;
-            if (c == 'x' && canMove( 0,1)) y++;
-            if (c == 'q') break;
-        }
-        if (canMove(0,1)) y++;
-        else{
+    block2Board();
+    draw();
+
+    auto nextFall = Clock::now() + fallInterval;
+    while (true) {
+        int key = readKey();
+        if (key == 'q' || key == 'Q') break;
+
+        const bool fall = Clock::now() >= nextFall;
+        int dx = 0;
+        if (key == 'a' || key == 'A') dx = -1;
+        if (key == 'd' || key == 'D') dx = 1;
+        const bool lower = key == 'x' || key == 'X';
+
+        if (fall || dx || lower) {
+            boardDelBlock();
+            if (dx && canMove(dx, 0)) x += dx;
+            if ((fall || lower) && canMove(0, 1)) {
+                y++;
+            } else if (fall) {
+                block2Board();
+                removeLine();
+                x = 5; y = 1; b = rand()%7;
+                if (!canMove(0, 0)) break;
+            }
+            if (fall) nextFall = Clock::now() + fallInterval;
             block2Board();
-            removeLine();
-            x = 5; y = 0; b = rand()%7;
+            draw();
         }
-        block2Board();
-        draw();
-        _sleep(500);
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     return 0;
 }
