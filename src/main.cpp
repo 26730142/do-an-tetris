@@ -188,6 +188,10 @@ int main()
 
         if (fall || dx || lower || rotateKey) {
             boardDelBlock();
+            if (rotateKey) {
+                int nextRotation = (rotation + 1) % 4;
+                if (canMove(0, 0, nextRotation)) rotation = nextRotation;
+            }
             if (dx && canMove(dx, 0, rotation)) x += dx;
             if ((fall || lower) && canMove(0, 1, rotation)) {
                 y++;
