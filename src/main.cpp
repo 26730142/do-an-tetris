@@ -108,6 +108,20 @@ bool canMove(int dx, int dy, int turns){
             }
     return true;
 }
+
+bool tryRotate() {
+    const int nextRotation = (rotation + 1) % 4;
+    const int horizontalKicks[] = {0, -1, 1, -2, 2};
+    for (int kick : horizontalKicks) {
+        if (canMove(kick, 0, nextRotation)) {
+            x += kick;
+            rotation = nextRotation;
+            return true;
+        }
+    }
+    return false;
+}
+
 void block2Board(){
     for (int i = 0; i < 4; i++ )
         for (int j = 0; j < 4; j++ )
@@ -188,10 +202,7 @@ int main()
 
         if (fall || dx || lower || rotateKey) {
             boardDelBlock();
-            if (rotateKey) {
-                int nextRotation = (rotation + 1) % 4;
-                if (canMove(0, 0, nextRotation)) rotation = nextRotation;
-            }
+            if (rotateKey) tryRotate();
             if (dx && canMove(dx, 0, rotation)) x += dx;
             if ((fall || lower) && canMove(0, 1, rotation)) {
                 y++;
