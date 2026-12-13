@@ -111,14 +111,18 @@ bool canMove(int dx, int dy, int turns){
 void block2Board(){
     for (int i = 0; i < 4; i++ )
         for (int j = 0; j < 4; j++ )
-            if (blocks[b][i][j] != ' ')
-                board[y+i][x+j] = blocks[b][i][j];
+            if (blocks[b][i][j] != ' ') {
+                int index = rotationIndex(i, j, rotation);
+                board[y + index / 4][x + index % 4] = blocks[b][i][j];
+            }
 }
 void boardDelBlock(){
     for (int i = 0; i < 4; i++ )
         for (int j = 0; j < 4; j++ )
-            if (blocks[b][i][j] != ' ')
-                board[y+i][x+j] = ' ';
+            if (blocks[b][i][j] != ' ') {
+                int index = rotationIndex(i, j, rotation);
+                board[y + index / 4][x + index % 4] = ' ';
+            }
 }
 void initBoard(){
     for (int i = 0 ; i < H ; i++)
