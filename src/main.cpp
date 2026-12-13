@@ -199,12 +199,19 @@ int main()
         if (key == 'd' || key == 'D') dx = 1;
         const bool lower = key == 'x' || key == 'X';
         const bool rotateKey = key == 'w' || key == 'W';
+        const bool hardDrop = key == ' ';
 
-        if (fall || dx || lower || rotateKey) {
+        if (fall || dx || lower || rotateKey || hardDrop) {
             boardDelBlock();
             if (rotateKey) tryRotate();
             if (dx && canMove(dx, 0, rotation)) x += dx;
-            if ((fall || lower) && canMove(0, 1, rotation)) {
+            if (hardDrop) {
+                while (canMove(0, 1, rotation)) y++;
+                block2Board();
+                removeLine();
+                x = 5; y = 1; b = rand()%7; rotation = 0;
+                if (!canMove(0, 0, rotation)) break;
+            } else if ((fall || lower) && canMove(0, 1, rotation)) {
                 y++;
             } else if (fall) {
                 block2Board();
@@ -212,7 +219,7 @@ int main()
                 x = 5; y = 1; b = rand()%7; rotation = 0;
                 if (!canMove(0, 0, rotation)) break;
             }
-            if (fall) nextFall = Clock::now() + fallInterval;
+            if (fall || hardDrop) nextFall = Clock::now() + fallInterval;
             block2Board();
             draw();
         }
