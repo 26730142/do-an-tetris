@@ -103,7 +103,7 @@ bool canMove(int dx, int dy, int turns){
                 int index = rotationIndex(i, j, turns);
                 int xt = x + index % 4 + dx;
                 int yt = y + index / 4 + dy;
-                if (xt < 1 || xt >= W-1 || yt >= H-1 ) return false;
+                if (xt < 1 || xt >= W - 1 || yt < 1 || yt >= H - 1) return false;
                 if (board[yt][xt] != ' ') return false;
             }
     return true;
