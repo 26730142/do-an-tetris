@@ -86,12 +86,23 @@ char blocks[7][4][4] = {
         {{' ',' ',' ',' '}, {'J',' ',' ',' '}, {'J','J','J',' '}, {' ',' ',' ',' '}},
         {{' ',' ',' ',' '}, {' ',' ','L',' '}, {'L','L','L',' '}, {' ',' ',' ',' '}}
 };
-bool canMove(int dx, int dy){
+
+int rotationIndex(int row, int column, int turns) {
+    for (int turn = 0; turn < turns; ++turn) {
+        int nextRow = column;
+        column = 3 - row;
+        row = nextRow;
+    }
+    return row * 4 + column;
+}
+
+bool canMove(int dx, int dy, int turns){
     for (int i = 0; i < 4; i++ )
         for (int j = 0; j < 4; j++ )
             if (blocks[b][i][j] != ' ') {
-                int xt = x + j + dx;
-                int yt = y + i + dy;
+                int index = rotationIndex(i, j, turns);
+                int xt = x + index % 4 + dx;
+                int yt = y + index / 4 + dy;
                 if (xt < 1 || xt >= W-1 || yt >= H-1 ) return false;
                 if (board[yt][xt] != ' ') return false;
             }
@@ -172,14 +183,14 @@ int main()
 
         if (fall || dx || lower) {
             boardDelBlock();
-            if (dx && canMove(dx, 0)) x += dx;
-            if ((fall || lower) && canMove(0, 1)) {
+            if (dx && canMove(dx, 0, rotation)) x += dx;
+            if ((fall || lower) && canMove(0, 1, rotation)) {
                 y++;
             } else if (fall) {
                 block2Board();
                 removeLine();
                 x = 5; y = 1; b = rand()%7; rotation = 0;
-                if (!canMove(0, 0)) break;
+                if (!canMove(0, 0, rotation)) break;
             }
             if (fall) nextFall = Clock::now() + fallInterval;
             block2Board();
