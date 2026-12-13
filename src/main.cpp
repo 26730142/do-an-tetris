@@ -15,6 +15,7 @@ int readKey() {
         case 75: return 'a';
         case 77: return 'd';
         case 80: return 'x';
+        case 72: return 'w';
         default: return -1;
     }
 }
@@ -62,6 +63,7 @@ int readKey() {
             case 'D': return 'a';
             case 'C': return 'd';
             case 'B': return 'x';
+            case 'A': return 'w';
             default: return -1;
         }
     }
@@ -74,95 +76,67 @@ using namespace std;
 #define W 15
 char board[H][W] = {};
 
-int x, y, b;
-char blocks[][4][4] ={
-        {{' ','I',' ',' '},
-         {' ','I',' ',' '},
-         {' ','I',' ',' '},
-         {' ','I',' ',' '}},
-        {{' ','I',' ',' '},
-         {' ','I',' ',' '},
-         {' ','I',' ',' '},
-         {' ','I',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','O','O',' '},
-         {' ','O','O',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','O','O',' '},
-         {' ','O','O',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','O','O',' '},
-         {' ','O','O',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','O','O',' '},
-         {' ','O','O',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','O','O',' '},
-         {' ','O','O',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','O','O',' '},
-         {' ','O','O',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','O','O',' '},
-         {' ','O','O',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {'I','I','I','I'},
-         {' ',' ',' ',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','O','O',' '},
-         {' ','O','O',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','T',' ',' '},
-         {'T','T','T',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ','S','S',' '},
-         {'S','S',' ',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {'Z','Z',' ',' '},
-         {' ','Z','Z',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {'J',' ',' ',' '},
-         {'J','J','J',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},
-         {' ',' ','L',' '},
-         {'L','L','L',' '},
-         {' ',' ',' ',' '}}
+int x, y, b, rotation = 0;
+char blocks[7][4][4] = {
+        {{' ',' ',' ',' '}, {'I','I','I','I'}, {' ',' ',' ',' '}, {' ',' ',' ',' '}},
+        {{' ',' ',' ',' '}, {' ','O','O',' '}, {' ','O','O',' '}, {' ',' ',' ',' '}},
+        {{' ',' ',' ',' '}, {' ','T',' ',' '}, {'T','T','T',' '}, {' ',' ',' ',' '}},
+        {{' ',' ',' ',' '}, {' ','S','S',' '}, {'S','S',' ',' '}, {' ',' ',' ',' '}},
+        {{' ',' ',' ',' '}, {'Z','Z',' ',' '}, {' ','Z','Z',' '}, {' ',' ',' ',' '}},
+        {{' ',' ',' ',' '}, {'J',' ',' ',' '}, {'J','J','J',' '}, {' ',' ',' ',' '}},
+        {{' ',' ',' ',' '}, {' ',' ','L',' '}, {'L','L','L',' '}, {' ',' ',' ',' '}}
 };
-bool canMove(int dx, int dy){
+
+int rotationIndex(int row, int column, int turns) {
+    for (int turn = 0; turn < turns; ++turn) {
+        int nextRow = column;
+        column = 3 - row;
+        row = nextRow;
+    }
+    return row * 4 + column;
+}
+
+bool canMove(int dx, int dy, int turns){
     for (int i = 0; i < 4; i++ )
         for (int j = 0; j < 4; j++ )
             if (blocks[b][i][j] != ' ') {
-                int xt = x + j + dx;
-                int yt = y + i + dy;
-                if (xt < 1 || xt >= W-1 || yt >= H-1 ) return false;
+                int index = rotationIndex(i, j, turns);
+                int xt = x + index % 4 + dx;
+                int yt = y + index / 4 + dy;
+                if (xt < 1 || xt >= W - 1 || yt < 1 || yt >= H - 1) return false;
                 if (board[yt][xt] != ' ') return false;
             }
     return true;
 }
+
+bool tryRotate() {
+    const int nextRotation = (rotation + 1) % 4;
+    const int horizontalKicks[] = {0, -1, 1, -2, 2};
+    for (int kick : horizontalKicks) {
+        if (canMove(kick, 0, nextRotation)) {
+            x += kick;
+            rotation = nextRotation;
+            return true;
+        }
+    }
+    return false;
+}
+
 void block2Board(){
     for (int i = 0; i < 4; i++ )
         for (int j = 0; j < 4; j++ )
-            if (blocks[b][i][j] != ' ')
-                board[y+i][x+j] = blocks[b][i][j];
+            if (blocks[b][i][j] != ' ') {
+                int index = rotationIndex(i, j, rotation);
+                board[y + index / 4][x + index % 4] = blocks[b][i][j];
+            }
 }
 void boardDelBlock(){
     for (int i = 0; i < 4; i++ )
         for (int j = 0; j < 4; j++ )
-            if (blocks[b][i][j] != ' ')
-                board[y+i][x+j] = ' ';
+            if (blocks[b][i][j] != ' ') {
+                int index = rotationIndex(i, j, rotation);
+                board[y + index / 4][x + index % 4] = ' ';
+            }
 }
 void initBoard(){
     for (int i = 0 ; i < H ; i++)
@@ -209,7 +183,7 @@ int main()
     using Clock = std::chrono::steady_clock;
     const std::chrono::milliseconds fallInterval(500);
     srand(time(0));
-    x = 5; y = 1; b = rand()%7;
+    x = 5; y = 1; b = rand()%7; rotation = 0;
     initBoard();
     block2Board();
     draw();
@@ -224,19 +198,28 @@ int main()
         if (key == 'a' || key == 'A') dx = -1;
         if (key == 'd' || key == 'D') dx = 1;
         const bool lower = key == 'x' || key == 'X';
+        const bool rotateKey = key == 'w' || key == 'W';
+        const bool hardDrop = key == ' ';
 
-        if (fall || dx || lower) {
+        if (fall || dx || lower || rotateKey || hardDrop) {
             boardDelBlock();
-            if (dx && canMove(dx, 0)) x += dx;
-            if ((fall || lower) && canMove(0, 1)) {
+            if (rotateKey) tryRotate();
+            if (dx && canMove(dx, 0, rotation)) x += dx;
+            if (hardDrop) {
+                while (canMove(0, 1, rotation)) y++;
+                block2Board();
+                removeLine();
+                x = 5; y = 1; b = rand()%7; rotation = 0;
+                if (!canMove(0, 0, rotation)) break;
+            } else if ((fall || lower) && canMove(0, 1, rotation)) {
                 y++;
             } else if (fall) {
                 block2Board();
                 removeLine();
-                x = 5; y = 1; b = rand()%7;
-                if (!canMove(0, 0)) break;
+                x = 5; y = 1; b = rand()%7; rotation = 0;
+                if (!canMove(0, 0, rotation)) break;
             }
-            if (fall) nextFall = Clock::now() + fallInterval;
+            if (fall || hardDrop) nextFall = Clock::now() + fallInterval;
             block2Board();
             draw();
         }

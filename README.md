@@ -26,7 +26,14 @@ g++ src/main.cpp -o tetris.exe
 .\tetris.exe
 ```
 
-Trong cửa sổ chạy game, nhấn **←** hoặc `a` để sang trái, **→** hoặc `d` để sang phải, **↓** hoặc `x` để hạ khối và `q` để thoát.
+Trong cửa sổ chạy game:
+
+- **←** hoặc `a`: sang trái.
+- **→** hoặc `d`: sang phải.
+- **↓** hoặc `x`: hạ khối một ô.
+- **↑** hoặc `w`: xoay khối theo chiều kim đồng hồ.
+- `Space`: thả khối xuống ngay lập tức.
+- `q`: thoát game.
 
 ## Quy ước làm việc với Git
 
