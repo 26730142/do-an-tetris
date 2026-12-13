@@ -184,8 +184,9 @@ int main()
         if (key == 'a' || key == 'A') dx = -1;
         if (key == 'd' || key == 'D') dx = 1;
         const bool lower = key == 'x' || key == 'X';
+        const bool rotateKey = key == 'w' || key == 'W';
 
-        if (fall || dx || lower) {
+        if (fall || dx || lower || rotateKey) {
             boardDelBlock();
             if (dx && canMove(dx, 0, rotation)) x += dx;
             if ((fall || lower) && canMove(0, 1, rotation)) {
