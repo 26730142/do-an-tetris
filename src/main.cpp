@@ -15,6 +15,7 @@ int readKey() {
         case 75: return 'a';
         case 77: return 'd';
         case 80: return 'x';
+        case 72: return 'w';
         default: return -1;
     }
 }
@@ -62,6 +63,7 @@ int readKey() {
             case 'D': return 'a';
             case 'C': return 'd';
             case 'B': return 'x';
+            case 'A': return 'w';
             default: return -1;
         }
     }
@@ -74,7 +76,7 @@ using namespace std;
 #define W 15
 char board[H][W] = {};
 
-int x, y, b;
+int x, y, b, rotation = 0;
 char blocks[7][4][4] = {
         {{' ',' ',' ',' '}, {'I','I','I','I'}, {' ',' ',' ',' '}, {' ',' ',' ',' '}},
         {{' ',' ',' ',' '}, {' ','O','O',' '}, {' ','O','O',' '}, {' ',' ',' ',' '}},
@@ -152,7 +154,7 @@ int main()
     using Clock = std::chrono::steady_clock;
     const std::chrono::milliseconds fallInterval(500);
     srand(time(0));
-    x = 5; y = 1; b = rand()%7;
+    x = 5; y = 1; b = rand()%7; rotation = 0;
     initBoard();
     block2Board();
     draw();
@@ -176,7 +178,7 @@ int main()
             } else if (fall) {
                 block2Board();
                 removeLine();
-                x = 5; y = 1; b = rand()%7;
+                x = 5; y = 1; b = rand()%7; rotation = 0;
                 if (!canMove(0, 0)) break;
             }
             if (fall) nextFall = Clock::now() + fallInterval;
