@@ -3,6 +3,7 @@
 #include <ctime>
 #include <iostream>
 #include <thread>
+#include <utility>
 
 #ifdef _WIN32
 #include <conio.h>
@@ -183,15 +184,32 @@ void draw(){
     cout << flush;
 }
 
-// Lấy khối "Next" làm khối hiện tại ở vị trí xuất phát, rồi random khối Next mới
+// "Túi 7 khối": xáo trộn đủ 7 loại khối rồi lấy lần lượt, hết túi thì xáo túi mới.
+// Nhờ vậy không có loại khối nào bị chờ quá lâu hoặc lặp lại quá nhiều lần liên tiếp.
+int bag[7];
+int bagIndex = 7; // = 7 nghĩa là túi đã hết, lần lấy tiếp theo sẽ xáo túi mới
+int drawFromBag() {
+    if (bagIndex == 7) {
+        for (int i = 0; i < 7; i++) bag[i] = i;
+        for (int i = 6; i > 0; i--) swap(bag[i], bag[rand() % (i + 1)]); // xáo Fisher-Yates
+        bagIndex = 0;
+    }
+    return bag[bagIndex++];
+}
+
+// Vị trí xuất hiện: khung 4x4 của khối nằm giữa bảng theo chiều ngang, sát mép trên
+const int SPAWN_X = (W - 4) / 2;
+const int SPAWN_Y = 1;
+
+// Lấy khối "Next" làm khối hiện tại ở vị trí xuất phát, rồi lấy khối Next mới từ túi
 void spawnBlock() {
-    x = 5; y = 1; b = nextB; rotation = 0;
-    nextB = rand() % 7;
+    x = SPAWN_X; y = SPAWN_Y; b = nextB; rotation = 0;
+    nextB = drawFromBag();
 }
 // Bắt đầu ván mới: xoá bảng, sinh khối đầu tiên và khối Next
 void newGame() {
     initBoard();
-    nextB = rand() % 7;
+    nextB = drawFromBag();
     spawnBlock();
     block2Board();
     paused = false;
