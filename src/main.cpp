@@ -145,6 +145,16 @@ void initBoard(){
             if (i == 0 || i == H-1 || j ==0 || j == W-1) board[i][j] = '#';
             else board[i][j] = ' ';
 }
+const int CONTROL_LINES = 7;
+const char* controls[CONTROL_LINES] = {
+    "Controls:",
+    "a / Left   move left",
+    "d / Right  move right",
+    "w / Up     rotate",
+    "x / Down   soft drop",
+    "Space      hard drop",
+    "q          quit",
+};
 void draw(){
 #ifdef _WIN32
     system("cls");
@@ -160,6 +170,8 @@ void draw(){
             cout << "   ";
             for (int j = 0; j < 4; j++) cout << blocks[nextB][i - 2][j];
         }
+        // Bảng hướng dẫn phím ở dòng 10-16, để người chơi không cần mở README
+        if (i >= 10 && i < 10 + CONTROL_LINES) cout << "   " << controls[i - 10];
     }
     cout << flush;
 }
