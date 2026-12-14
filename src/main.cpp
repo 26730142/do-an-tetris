@@ -78,6 +78,7 @@ char board[H][W] = {};
 
 int x, y, b, rotation = 0;
 int nextB; // khối sẽ xuất hiện sau khối hiện tại
+bool paused = false; // đang tạm dừng (phím p)
 char blocks[7][4][4] = {
         {{' ',' ',' ',' '}, {'I','I','I','I'}, {' ',' ',' ',' '}, {' ',' ',' ',' '}},
         {{' ',' ',' ',' '}, {' ','O','O',' '}, {' ','O','O',' '}, {' ',' ',' ',' '}},
@@ -145,7 +146,7 @@ void initBoard(){
             if (i == 0 || i == H-1 || j ==0 || j == W-1) board[i][j] = '#';
             else board[i][j] = ' ';
 }
-const int CONTROL_LINES = 7;
+const int CONTROL_LINES = 8;
 const char* controls[CONTROL_LINES] = {
     "Controls:",
     "a / Left   move left",
@@ -153,6 +154,7 @@ const char* controls[CONTROL_LINES] = {
     "w / Up     rotate",
     "x / Down   soft drop",
     "Space      hard drop",
+    "p          pause / resume",
     "q          quit",
 };
 void draw(){
@@ -170,6 +172,8 @@ void draw(){
             cout << "   ";
             for (int j = 0; j < 4; j++) cout << blocks[nextB][i - 2][j];
         }
+        // Dòng 7: trạng thái ván chơi
+        if (i == 7 && paused) cout << "   *** PAUSED ***";
         // Bảng hướng dẫn phím ở dòng 10-16, để người chơi không cần mở README
         if (i >= 10 && i < 10 + CONTROL_LINES) cout << "   " << controls[i - 10];
     }
@@ -219,6 +223,17 @@ int main()
     while (true) {
         int key = readKey();
         if (key == 'q' || key == 'Q') break;
+
+        if (key == 'p' || key == 'P') {
+            paused = !paused;
+            // Tiếp tục chơi thì khối chờ trọn một nhịp rồi mới rơi, không bị rơi ngay lập tức
+            nextFall = Clock::now() + fallInterval;
+            draw();
+        }
+        if (paused) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            continue;
+        }
 
         const bool fall = Clock::now() >= nextFall;
         int dx = 0;
