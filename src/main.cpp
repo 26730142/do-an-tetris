@@ -77,6 +77,7 @@ using namespace std;
 char board[H][W] = {};
 
 int x, y, b, rotation = 0;
+int nextB; // khối sẽ xuất hiện sau khối hiện tại
 char blocks[7][4][4] = {
         {{' ',' ',' ',' '}, {'I','I','I','I'}, {' ',' ',' ',' '}, {' ',' ',' ',' '}},
         {{' ',' ',' ',' '}, {' ','O','O',' '}, {' ','O','O',' '}, {' ',' ',' ',' '}},
@@ -155,6 +156,12 @@ void draw(){
         for (int j = 0 ; j < W ; j++) cout<<board[i][j];
     cout << flush;
 }
+
+// Lấy khối "Next" làm khối hiện tại ở vị trí xuất phát, rồi random khối Next mới
+void spawnBlock() {
+    x = 5; y = 1; b = nextB; rotation = 0;
+    nextB = rand() % 7;
+}
 void removeLine(){
     int i,j;
     for (i = H-2 ; i > 0 ; i-- ){
@@ -183,7 +190,8 @@ int main()
     using Clock = std::chrono::steady_clock;
     const std::chrono::milliseconds fallInterval(500);
     srand(time(0));
-    x = 5; y = 1; b = rand()%7; rotation = 0;
+    nextB = rand() % 7;
+    spawnBlock();
     initBoard();
     block2Board();
     draw();
@@ -209,14 +217,14 @@ int main()
                 while (canMove(0, 1, rotation)) y++;
                 block2Board();
                 removeLine();
-                x = 5; y = 1; b = rand()%7; rotation = 0;
+                spawnBlock();
                 if (!canMove(0, 0, rotation)) break;
             } else if ((fall || lower) && canMove(0, 1, rotation)) {
                 y++;
             } else if (fall) {
                 block2Board();
                 removeLine();
-                x = 5; y = 1; b = rand()%7; rotation = 0;
+                spawnBlock();
                 if (!canMove(0, 0, rotation)) break;
             }
             if (fall || hardDrop) nextFall = Clock::now() + fallInterval;
