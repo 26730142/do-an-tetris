@@ -178,9 +178,13 @@ int drawFromBag() {
     return bag[bagIndex++];
 }
 
+// Vị trí xuất hiện: khung 4x4 của khối nằm giữa bảng theo chiều ngang, sát mép trên
+const int SPAWN_X = (W - 4) / 2;
+const int SPAWN_Y = 1;
+
 // Lấy khối "Next" làm khối hiện tại ở vị trí xuất phát, rồi lấy khối Next mới từ túi
 void spawnBlock() {
-    x = 5; y = 1; b = nextB; rotation = 0;
+    x = SPAWN_X; y = SPAWN_Y; b = nextB; rotation = 0;
     nextB = drawFromBag();
 }
 void removeLine(){
