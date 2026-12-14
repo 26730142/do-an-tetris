@@ -152,8 +152,15 @@ void draw(){
     cout << "\033[H\033[J";
 #endif
 
-    for (int i = 0 ; i < H ; i++, cout<<'\n')
+    for (int i = 0 ; i < H ; i++, cout<<'\n') {
         for (int j = 0 ; j < W ; j++) cout<<board[i][j];
+        // Khung "Next" bên phải bàn chơi: dòng 1 là tiêu đề, dòng 2-5 là khối 4x4
+        if (i == 1) cout << "   Next:";
+        if (i >= 2 && i <= 5) {
+            cout << "   ";
+            for (int j = 0; j < 4; j++) cout << blocks[nextB][i - 2][j];
+        }
+    }
     cout << flush;
 }
 
