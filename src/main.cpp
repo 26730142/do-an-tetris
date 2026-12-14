@@ -79,6 +79,8 @@ char board[H][W] = {};
 
 int x, y, b, rotation = 0;
 int nextB; // khối sẽ xuất hiện sau khối hiện tại
+bool paused = false; // đang tạm dừng (phím p)
+bool gameOver = false; // khối mới không còn chỗ xuất hiện
 char blocks[7][4][4] = {
         {{' ',' ',' ',' '}, {'I','I','I','I'}, {' ',' ',' ',' '}, {' ',' ',' ',' '}},
         {{' ',' ',' ',' '}, {' ','O','O',' '}, {' ','O','O',' '}, {' ',' ',' ',' '}},
@@ -146,6 +148,17 @@ void initBoard(){
             if (i == 0 || i == H-1 || j ==0 || j == W-1) board[i][j] = '#';
             else board[i][j] = ' ';
 }
+const int CONTROL_LINES = 8;
+const char* controls[CONTROL_LINES] = {
+    "Controls:",
+    "a / Left   move left",
+    "d / Right  move right",
+    "w / Up     rotate",
+    "x / Down   soft drop",
+    "Space      hard drop",
+    "p          pause / resume",
+    "q          quit",
+};
 void draw(){
 #ifdef _WIN32
     system("cls");
@@ -161,6 +174,12 @@ void draw(){
             cout << "   ";
             for (int j = 0; j < 4; j++) cout << blocks[nextB][i - 2][j];
         }
+        // Dòng 7: trạng thái ván chơi
+        if (i == 7 && paused) cout << "   *** PAUSED ***";
+        if (i == 7 && gameOver) cout << "   *** GAME OVER ***";
+        if (i == 8 && gameOver) cout << "   r: play again   q: quit";
+        // Bảng hướng dẫn phím ở dòng 10-16, để người chơi không cần mở README
+        if (i >= 10 && i < 10 + CONTROL_LINES) cout << "   " << controls[i - 10];
     }
     cout << flush;
 }
@@ -186,6 +205,15 @@ const int SPAWN_Y = 1;
 void spawnBlock() {
     x = SPAWN_X; y = SPAWN_Y; b = nextB; rotation = 0;
     nextB = drawFromBag();
+}
+// Bắt đầu ván mới: xoá bảng, sinh khối đầu tiên và khối Next
+void newGame() {
+    initBoard();
+    nextB = drawFromBag();
+    spawnBlock();
+    block2Board();
+    paused = false;
+    gameOver = false;
 }
 void removeLine(){
     int i,j;
@@ -215,16 +243,35 @@ int main()
     using Clock = std::chrono::steady_clock;
     const std::chrono::milliseconds fallInterval(500);
     srand(time(0));
-    nextB = drawFromBag();
-    spawnBlock();
-    initBoard();
-    block2Board();
+    newGame();
     draw();
 
     auto nextFall = Clock::now() + fallInterval;
     while (true) {
         int key = readKey();
         if (key == 'q' || key == 'Q') break;
+
+        // Hết ván: chỉ chờ người chơi bấm r để chơi lại (hoặc q để thoát)
+        if (gameOver) {
+            if (key == 'r' || key == 'R') {
+                newGame();
+                nextFall = Clock::now() + fallInterval;
+                draw();
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            continue;
+        }
+
+        if (key == 'p' || key == 'P') {
+            paused = !paused;
+            // Tiếp tục chơi thì khối chờ trọn một nhịp rồi mới rơi, không bị rơi ngay lập tức
+            nextFall = Clock::now() + fallInterval;
+            draw();
+        }
+        if (paused) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            continue;
+        }
 
         const bool fall = Clock::now() >= nextFall;
         int dx = 0;
@@ -243,14 +290,14 @@ int main()
                 block2Board();
                 removeLine();
                 spawnBlock();
-                if (!canMove(0, 0, rotation)) break;
+                if (!canMove(0, 0, rotation)) gameOver = true;
             } else if ((fall || lower) && canMove(0, 1, rotation)) {
                 y++;
             } else if (fall) {
                 block2Board();
                 removeLine();
                 spawnBlock();
-                if (!canMove(0, 0, rotation)) break;
+                if (!canMove(0, 0, rotation)) gameOver = true;
             }
             if (fall || hardDrop) nextFall = Clock::now() + fallInterval;
             block2Board();

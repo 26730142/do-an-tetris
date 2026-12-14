@@ -33,6 +33,8 @@ Trong cửa sổ chạy game:
 - **↓** hoặc `x`: hạ khối một ô.
 - **↑** hoặc `w`: xoay khối theo chiều kim đồng hồ.
 - `Space`: thả khối xuống ngay lập tức.
+- `p`: tạm dừng / chơi tiếp.
+- `r`: chơi lại khi đã thua (Game Over).
 - `q`: thoát game.
 
 ## Quy ước làm việc với Git
