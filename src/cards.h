@@ -4,6 +4,7 @@
 #include <array>
 #include <iterator>
 #include <random>
+#include <utility>
 #include <vector>
 
 enum Card { Greed, DoubleScore, UnlimitedHold, Breathe, Cleanup, Blind,
@@ -19,31 +20,34 @@ struct CardInfo {
     const char* effect;
 };
 
-const CardInfo cards[] = {
-    {"Tham lam", Common, Speed, -1,
-     "Xóa thêm 1 hàng có khối sau mỗi lượt xóa hàng | Tốc độ rơi tăng 30%"},
-    {"Nhân đôi", Rare, Vision, 30,
-     "Điểm xóa hàng gấp đôi | Ẩn khối kế tiếp"},
-    {"Giữ khối vô hạn", Rare, 0, -1,
-     "Đổi khối giữ không giới hạn | Mất cột ngoài cùng bên phải"},
-    {"Hít vào thở ra", Common, Speed, 20,
-     "Tốc độ rơi giảm 40% | Điểm xóa hàng giảm 50%"},
-    {"Dọn dẹp", Common, 0, 0,
-     "Xóa 3 hàng dưới cùng | Thêm 2 hàng rác"},
-    {"Mù mờ", Common, Vision, 40,
-     "Điểm xóa hàng tăng 50% | Ẩn bóng khối"},
-    {"Đảo chiều", Rare, 0, 25,
-     "Cho phép dịch lên thêm khi xoay khối | Đảo điều khiển trái/phải"},
-    {"Cược lớn", Epic, 0, 0,
-     "Cộng 500 điểm | Giảm 1 cấp"},
-    {"Nghỉ ngơi", Reserve, 0, 0,
-     "Cộng 100 điểm"},
-    {"Ổn định", Reserve, 0, 15,
-     "Tốc độ rơi giảm 10%"},
-};
+inline const CardInfo& cardInfo(Card card) {
+    static const CardInfo catalog[] = {
+        {"Tham lam", Common, Speed, -1,
+         "Xóa thêm 1 hàng có khối sau mỗi lượt xóa hàng | Tốc độ rơi tăng 30%"},
+        {"Nhân đôi", Rare, Vision, 30,
+         "Điểm xóa hàng gấp đôi | Ẩn khối kế tiếp"},
+        {"Giữ khối vô hạn", Rare, 0, -1,
+         "Đổi khối giữ không giới hạn | Mất cột ngoài cùng bên phải"},
+        {"Hít vào thở ra", Common, Speed, 20,
+         "Tốc độ rơi giảm 40% | Điểm xóa hàng giảm 50%"},
+        {"Dọn dẹp", Common, 0, 0,
+         "Xóa 3 hàng dưới cùng | Thêm 2 hàng rác"},
+        {"Mù mờ", Common, Vision, 40,
+         "Điểm xóa hàng tăng 50% | Ẩn bóng khối"},
+        {"Đảo chiều", Rare, 0, 25,
+         "Cho phép dịch lên thêm khi xoay khối | Đảo điều khiển trái/phải"},
+        {"Cược lớn", Epic, 0, 0,
+         "Cộng 500 điểm | Giảm 1 cấp"},
+        {"Nghỉ ngơi", Reserve, 0, 0,
+         "Cộng 100 điểm"},
+        {"Ổn định", Reserve, 0, 15,
+         "Tốc độ rơi giảm 10%"},
+    };
+    return catalog[card];
+}
 
-bool conflicts(Card a, Card b) {
-    if (cards[a].exclusiveTags & cards[b].exclusiveTags) return true;
+inline bool conflicts(Card a, Card b) {
+    if (cardInfo(a).exclusiveTags & cardInfo(b).exclusiveTags) return true;
     if (a > b) std::swap(a, b);
     return (a == UnlimitedHold && b == Breathe) || (a == Blind && b == Reverse);
 }
@@ -53,7 +57,7 @@ public:
     bool active(Card card) const { return remaining[card] != 0; }
     int timeLeft(Card card) const { return remaining[card]; }
 
-    void pick(Card card) { remaining[card] = cards[card].seconds * 1000; }
+    void pick(Card card) { remaining[card] = cardInfo(card).seconds * 1000; }
 
     bool tick(int ms) {
         bool expired = false;
@@ -75,7 +79,7 @@ public:
                 const auto other = static_cast<Card>(j);
                 if (active(other) && conflicts(card, other)) blocked = true;
             }
-            if (!blocked) eligible[cards[card].tier].push_back(card);
+            if (!blocked) eligible[cardInfo(card).tier].push_back(card);
         }
 
         const int tierWeights[] = {60, 30, 10};
