@@ -20,16 +20,26 @@ struct CardInfo {
 };
 
 const CardInfo cards[] = {
-    {"Tham lam", Common, Speed, -1, "+1 occupied row per clear | fall speed +30%"},
-    {"Nhan doi", Rare, Vision, 30, "+100% line score | next piece hidden"},
-    {"Hold vo han", Rare, 0, -1, "Unlimited hold | lose the rightmost column"},
-    {"Hit vao tho ra", Common, Speed, 20, "Fall speed -40% | line score -50%"},
-    {"Don dep", Common, 0, 0, "Delete bottom 3 rows | add 2 garbage rows"},
-    {"Mu mo", Common, Vision, 40, "+50% line score | ghost hidden"},
-    {"Dao chieu", Rare, 0, 25, "Extra upward rotation kick | left/right swapped"},
-    {"Cuoc lon", Epic, 0, 0, "+500 points | lose 1 level"},
-    {"Nghi ngoi", Reserve, 0, 0, "+100 points"},
-    {"On dinh", Reserve, 0, 15, "Fall speed -10%"},
+    {"Tham lam", Common, Speed, -1,
+     "Xóa thêm 1 hàng có khối sau mỗi lượt xóa hàng | Tốc độ rơi tăng 30%"},
+    {"Nhân đôi", Rare, Vision, 30,
+     "Điểm xóa hàng gấp đôi | Ẩn khối kế tiếp"},
+    {"Giữ khối vô hạn", Rare, 0, -1,
+     "Đổi khối giữ không giới hạn | Mất cột ngoài cùng bên phải"},
+    {"Hít vào thở ra", Common, Speed, 20,
+     "Tốc độ rơi giảm 40% | Điểm xóa hàng giảm 50%"},
+    {"Dọn dẹp", Common, 0, 0,
+     "Xóa 3 hàng dưới cùng | Thêm 2 hàng rác"},
+    {"Mù mờ", Common, Vision, 40,
+     "Điểm xóa hàng tăng 50% | Ẩn bóng khối"},
+    {"Đảo chiều", Rare, 0, 25,
+     "Cho phép dịch lên thêm khi xoay khối | Đảo điều khiển trái/phải"},
+    {"Cược lớn", Epic, 0, 0,
+     "Cộng 500 điểm | Giảm 1 cấp"},
+    {"Nghỉ ngơi", Reserve, 0, 0,
+     "Cộng 100 điểm"},
+    {"Ổn định", Reserve, 0, 15,
+     "Tốc độ rơi giảm 10%"},
 };
 
 bool conflicts(Card a, Card b) {
