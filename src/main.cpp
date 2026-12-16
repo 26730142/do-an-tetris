@@ -1,4 +1,9 @@
+#include "cards.h"
+#include "config.h"
+
 #include <chrono>
+#include <fstream>
+#include <string>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
@@ -78,10 +83,16 @@ using namespace std;
 char board[H][W] = {};
 
 int x, y, b, rotation = 0;
+EffectManager effects;
+std::mt19937 cardRng(std::random_device{}());
+std::vector<Card> offer;
+int pendingOffers = 0;
+int rightWall = W - 1;
 int nextB; // khối sẽ xuất hiện sau khối hiện tại
+bool fromHold = false;
 bool paused = false; // đang tạm dừng (phím p)
 bool gameOver = false; // khối mới không còn chỗ xuất hiện
-char blocks[7][4][4] = {
+const char blocks[][4][4] = {
         {{' ',' ',' ',' '}, {'I','I','I','I'}, {' ',' ',' ',' '}, {' ',' ',' ',' '}},
         {{' ',' ',' ',' '}, {' ','O','O',' '}, {' ','O','O',' '}, {' ',' ',' ',' '}},
         {{' ',' ',' ',' '}, {' ','T',' ',' '}, {'T','T','T',' '}, {' ',' ',' ',' '}},
@@ -90,6 +101,20 @@ char blocks[7][4][4] = {
         {{' ',' ',' ',' '}, {'J',' ',' ',' '}, {'J','J','J',' '}, {' ',' ',' ',' '}},
         {{' ',' ',' ',' '}, {' ',' ','L',' '}, {'L','L','L',' '}, {' ',' ',' ',' '}}
 };
+
+static_assert(GameConfig::rowsPerOffer > 0, "rowsPerOffer must be positive");
+static_assert(GameConfig::pieceTypes > 0 &&
+              GameConfig::pieceTypes <= sizeof(blocks) / sizeof(blocks[0]),
+              "pieceTypes must be between 1 and the catalog size");
+
+char pieceLabel(int piece) {
+    for (const auto& row : blocks[piece]) {
+        for (char cell : row) {
+            if (cell != ' ') return cell;
+        }
+    }
+    return '?';
+}
 
 int rotationIndex(int row, int column, int turns) {
     for (int turn = 0; turn < turns; ++turn) {
@@ -107,7 +132,7 @@ bool canMove(int dx, int dy, int turns){
                 int index = rotationIndex(i, j, turns);
                 int xt = x + index % 4 + dx;
                 int yt = y + index / 4 + dy;
-                if (xt < 1 || xt >= W - 1 || yt < 1 || yt >= H - 1) return false;
+                if (xt < 1 || xt >= rightWall || yt < 1 || yt >= H - 1) return false;
                 if (board[yt][xt] != ' ') return false;
             }
     return true;
@@ -123,6 +148,16 @@ bool tryRotate() {
             return true;
         }
     }
+    if (effects.active(Reverse)) {
+        const int lift = effects.active(UnlimitedHold) && fromHold ? 2 : 1;
+        for (int rise = 1; rise <= lift; ++rise) {
+            if (canMove(0, -rise, nextRotation)) {
+                y -= rise;
+                rotation = nextRotation;
+                return true;
+            }
+        }
+    }
     return false;
 }
 
@@ -134,105 +169,355 @@ void block2Board(){
                 board[y + index / 4][x + index % 4] = blocks[b][i][j];
             }
 }
-void boardDelBlock(){
-    for (int i = 0; i < 4; i++ )
-        for (int j = 0; j < 4; j++ )
-            if (blocks[b][i][j] != ' ') {
-                int index = rotationIndex(i, j, rotation);
-                board[y + index / 4][x + index % 4] = ' ';
-            }
-}
-void initBoard(){
-    for (int i = 0 ; i < H ; i++)
-        for (int j = 0 ; j < W ; j++)
-            if (i == 0 || i == H-1 || j ==0 || j == W-1) board[i][j] = '#';
-            else board[i][j] = ' ';
-}
-const int CONTROL_LINES = 8;
-const char* controls[CONTROL_LINES] = {
-    "Controls:",
-    "a / Left   move left",
-    "d / Right  move right",
-    "w / Up     rotate",
-    "x / Down   soft drop",
-    "Space      hard drop",
-    "p          pause / resume",
-    "q          quit",
-};
-void draw(){
-#ifdef _WIN32
-    system("cls");
-#else
-    cout << "\033[H\033[J";
-#endif
-
-    for (int i = 0 ; i < H ; i++, cout<<'\n') {
-        for (int j = 0 ; j < W ; j++) cout<<board[i][j];
-        // Khung "Next" bên phải bàn chơi: dòng 1 là tiêu đề, dòng 2-5 là khối 4x4
-        if (i == 1) cout << "   Next:";
-        if (i >= 2 && i <= 5) {
-            cout << "   ";
-            for (int j = 0; j < 4; j++) cout << blocks[nextB][i - 2][j];
-        }
-        // Dòng 7: trạng thái ván chơi
-        if (i == 7 && paused) cout << "   *** PAUSED ***";
-        if (i == 7 && gameOver) cout << "   *** GAME OVER ***";
-        if (i == 8 && gameOver) cout << "   r: play again   q: quit";
-        // Bảng hướng dẫn phím ở dòng 10-16, để người chơi không cần mở README
-        if (i >= 10 && i < 10 + CONTROL_LINES) cout << "   " << controls[i - 10];
-    }
-    cout << flush;
-}
-
-// "Túi 7 khối": xáo trộn đủ 7 loại khối rồi lấy lần lượt, hết túi thì xáo túi mới.
-// Nhờ vậy không có loại khối nào bị chờ quá lâu hoặc lặp lại quá nhiều lần liên tiếp.
-int bag[7];
-int bagIndex = 7; // = 7 nghĩa là túi đã hết, lần lấy tiếp theo sẽ xáo túi mới
+// Xáo mỗi loại khối được bật một lần trong túi.
+int bag[GameConfig::pieceTypes];
+int bagIndex = GameConfig::pieceTypes;
 int drawFromBag() {
-    if (bagIndex == 7) {
-        for (int i = 0; i < 7; i++) bag[i] = i;
-        for (int i = 6; i > 0; i--) swap(bag[i], bag[rand() % (i + 1)]); // xáo Fisher-Yates
+    if (bagIndex == GameConfig::pieceTypes) {
+        for (int i = 0; i < GameConfig::pieceTypes; ++i) bag[i] = i;
+        for (int i = GameConfig::pieceTypes - 1; i > 0; --i) {
+            swap(bag[i], bag[rand() % (i + 1)]);
+        }
         bagIndex = 0;
     }
     return bag[bagIndex++];
 }
 
-// Vị trí xuất hiện: khung 4x4 của khối nằm giữa bảng theo chiều ngang, sát mép trên
-const int SPAWN_X = (W - 4) / 2;
-const int SPAWN_Y = 1;
+const int firstRow = 1;
+const int bottomRow = H - 2;
+int held = -1;
+bool holdUsed = false;
+bool rerollUsed = false;
+int ghostMs = 0;
+int messageMs = 0;
+int greedMs = 0;
+int naturalRows = 0;
+int level = 1;
+long long score = 0;
+long long previousBest = 0;
+bool activePiece = false;
+string message;
 
-// Lấy khối "Next" làm khối hiện tại ở vị trí xuất phát, rồi lấy khối Next mới từ túi
-void spawnBlock() {
-    x = SPAWN_X; y = SPAWN_Y; b = nextB; rotation = 0;
-    nextB = drawFromBag();
+enum Synergy { GoldRush, Bulldozer, Intuition, Meditation, Versatile, AllIn, SynergyCount };
+const char* synergyNames[] = {"Con sot vang", "May ui", "Truc giac", "Thien dinh",
+                              "Tay da nang", "All in"};
+unsigned discoveries = 0;
+unsigned achievements = 0;
+long long highScore = 0;
+long long lifetimeRows = 0;
+const char* savePath = "save.txt";
+
+void loadProgress() {
+    ifstream input(savePath);
+    long long best, rows;
+    unsigned found, earned;
+    if (input >> best >> rows >> found >> earned) {
+        highScore = max(0LL, best);
+        lifetimeRows = max(0LL, rows);
+        discoveries = found & ((1u << SynergyCount) - 1);
+        achievements = earned & 3u;
+    }
 }
-// Bắt đầu ván mới: xoá bảng, sinh khối đầu tiên và khối Next
-void newGame() {
-    initBoard();
-    nextB = drawFromBag();
-    spawnBlock();
-    block2Board();
-    paused = false;
-    gameOver = false;
+
+void saveProgress() {
+    ofstream output(savePath);
+    output << highScore << '\n' << lifetimeRows << '\n'
+           << discoveries << '\n' << achievements << '\n';
 }
-void removeLine(){
-    int i,j;
-    for (i = H-2 ; i > 0 ; i-- ){
-        for (j = 0 ; j < W ; j++)
-            if (board[i][j] == ' ') break;
-        if (j == W){
-            for (int ii = i ; ii > 0 ; ii--)
-                for (int jj = 0; jj < W; jj++)
-                    board[ii][jj] = board[ii-1][jj];
-            i++;
-            draw();
-            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+void notify(const string& text) {
+    if (messageMs > 0) message += " | " + text;
+    else message = text;
+    messageMs = 3500;
+}
+
+void discover(Synergy synergy) {
+    const unsigned bit = 1u << synergy;
+    if (discoveries & bit) return;
+    discoveries |= bit;
+    notify(string("Synergy: ") + synergyNames[synergy]);
+    if (discoveries == (1u << SynergyCount) - 1) {
+        notify("Achievement: Discover all 6 synergies");
+    }
+    saveProgress();
+}
+
+void achieve(unsigned bit, const char* name) {
+    if (achievements & bit) return;
+    achievements |= bit;
+    notify(string("Achievement: ") + name);
+    saveProgress();
+}
+
+void addScore(int points) {
+    score += points;
+    if (score > highScore) {
+        highScore = score;
+        saveProgress();
+    }
+}
+
+void initBoard() {
+    for (int row = 0; row < H; ++row) {
+        for (int col = 0; col < W; ++col) {
+            board[row][col] = row == 0 || row == H - 1 || col == 0 || col >= rightWall
+                ? '#' : ' ';
         }
     }
 }
 
-int main()
-{
+void placePiece(int piece) {
+    x = (rightWall + 1 - 4) / 2;
+    y = firstRow;
+    b = piece;
+    rotation = 0;
+    activePiece = canMove(0, 0, rotation);
+    gameOver = !activePiece;
+}
+
+void spawnBlock() {
+    placePiece(nextB);
+    nextB = drawFromBag();
+    holdUsed = false;
+    fromHold = false;
+}
+
+bool holdPiece() {
+    if (holdUsed && !effects.active(UnlimitedHold)) return false;
+    const int oldPiece = b;
+    if (held == -1) spawnBlock();
+    else placePiece(held);
+    held = oldPiece;
+    holdUsed = true;
+    fromHold = true;
+    if (effects.active(UnlimitedHold) && effects.active(Blind)) ghostMs = 1000;
+    return true;
+}
+
+void newGame() {
+    effects = EffectManager{};
+    offer.clear();
+    pendingOffers = 0;
+    rightWall = W - 1;
+    held = -1;
+    rerollUsed = false;
+    ghostMs = messageMs = greedMs = naturalRows = 0;
+    level = 1;
+    score = 0;
+    previousBest = highScore;
+    paused = false;
+    initBoard();
+    nextB = drawFromBag();
+    spawnBlock();
+}
+
+void deleteRow(int row) {
+    for (int target = row; target > firstRow; --target) {
+        copy(board[target - 1] + 1, board[target - 1] + rightWall, board[target] + 1);
+    }
+    fill(board[firstRow] + 1, board[firstRow] + rightWall, ' ');
+}
+
+int clearFullRows() {
+    int cleared = 0;
+    for (int row = bottomRow; row >= firstRow;) {
+        if (find(board[row] + 1, board[row] + rightWall, ' ') == board[row] + rightWall) {
+            deleteRow(row);
+            ++cleared;
+        } else {
+            --row;
+        }
+    }
+    return cleared;
+}
+
+void clearGreedRow() {
+    for (int row = bottomRow; row >= firstRow; --row) {
+        if (any_of(board[row] + 1, board[row] + rightWall, [](char cell) { return cell != ' '; })) {
+            deleteRow(row);
+            return;
+        }
+    }
+}
+
+void addGarbage(int count) {
+    std::uniform_int_distribution<int> hole(1, rightWall - 1);
+    for (int i = 0; i < count; ++i) {
+        if (any_of(board[firstRow] + 1, board[firstRow] + rightWall,
+                   [](char cell) { return cell != ' '; })) gameOver = true;
+        for (int row = firstRow; row < bottomRow; ++row) {
+            copy(board[row + 1] + 1, board[row + 1] + rightWall, board[row] + 1);
+        }
+        fill(board[bottomRow] + 1, board[bottomRow] + rightWall, '+');
+        board[bottomRow][hole(cardRng)] = ' ';
+    }
+}
+
+void lockPiece() {
+    block2Board();
+    activePiece = false;
+    const int cleared = clearFullRows();
+    if (cleared > 0) {
+        const int before = naturalRows / GameConfig::rowsPerOffer;
+        const int base[] = {0, 100, 300, 500, 800};
+        addScore(base[cleared] * level * effects.scorePercent() / 100);
+        if (effects.active(Greed)) {
+            clearGreedRow();
+            if (cleared >= 3 && effects.active(DoubleScore)) addScore(200);
+        }
+        if (cleared == 4 && effects.active(Blind)) achieve(1u, "Tetris while blind");
+        naturalRows += cleared;
+        lifetimeRows += cleared;
+        pendingOffers = naturalRows / GameConfig::rowsPerOffer - before;
+        level += pendingOffers;
+        saveProgress();
+        if (pendingOffers > 0) {
+            offer = effects.offer(level, cardRng);
+            return;
+        }
+    }
+    spawnBlock();
+}
+
+void checkSynergies(Card picked) {
+    if (effects.active(Greed) && effects.active(DoubleScore)) discover(GoldRush);
+    if (picked == Cleanup && effects.active(Greed)) discover(Bulldozer);
+    if (effects.active(UnlimitedHold) && effects.active(Blind)) discover(Intuition);
+    if (effects.active(Breathe) && effects.active(Blind)) discover(Meditation);
+    if (effects.active(Reverse) && effects.active(UnlimitedHold)) discover(Versatile);
+    if (picked == Gamble && effects.active(DoubleScore)) discover(AllIn);
+}
+
+void pickCard(Card card) {
+    offer.clear();
+    if (card != Skip) {
+        effects.pick(card);
+        checkSynergies(card);
+        switch (card) {
+            case UnlimitedHold:
+                --rightWall;
+                for (int row = firstRow; row <= bottomRow; ++row) board[row][rightWall] = '#';
+                break;
+            case Cleanup: {
+                const bool bulldozer = effects.active(Greed);
+                for (int i = 0; i < (bulldozer ? 4 : 3); ++i) deleteRow(bottomRow);
+                addGarbage(bulldozer ? 1 : 2);
+                break;
+            }
+            case Gamble:
+                addScore(effects.active(DoubleScore) ? 1000 : 500);
+                --level;
+                break;
+            case Rest:
+                addScore(100);
+                break;
+            default:
+                break;
+        }
+    }
+    if (gameOver) {
+        pendingOffers = 0;
+        return;
+    }
+    if (--pendingOffers > 0) offer = effects.offer(level, cardRng);
+    else spawnBlock();
+}
+
+void draw() {
+#ifdef _WIN32
+    system("cls");
+#else
+    cout << "\033[H\033[J";
+#endif
+    char display[H][W];
+    for (int row = 0; row < H; ++row) copy(board[row], board[row] + W, display[row]);
+    if (activePiece) {
+        int distance = 0;
+        if (!effects.active(Blind) || ghostMs > 0) {
+            while (canMove(0, distance + 1, rotation)) ++distance;
+        }
+        for (int i = 0; i < 4; ++i) {
+            for (int j = 0; j < 4; ++j) {
+                if (blocks[b][i][j] == ' ') continue;
+                const int index = rotationIndex(i, j, rotation);
+                const int col = x + index % 4;
+                const int row = y + index / 4;
+                display[row + distance][col] = '.';
+            }
+        }
+        for (int i = 0; i < 4; ++i) {
+            for (int j = 0; j < 4; ++j) {
+                if (blocks[b][i][j] == ' ') continue;
+                const int index = rotationIndex(i, j, rotation);
+                display[y + index / 4][x + index % 4] = blocks[b][i][j];
+            }
+        }
+    }
+
+    for (int row = 0; row < H; ++row) {
+        cout.write(display[row], rightWall + 1);
+        if (row == 0) cout << "   Score " << score << " | Best " << highScore;
+        if (row == 1 && previousBest > 0 && score <= previousBest) {
+            cout << "   " << previousBest - score + 1 << " points to beat your record";
+        }
+        if (row == 2) cout << "   Level " << level << " | Lines " << naturalRows
+                           << " | Reward in " << GameConfig::rowsPerOffer - naturalRows % GameConfig::rowsPerOffer;
+        if (row == 3) cout << "   Lifetime lines " << lifetimeRows;
+        if (row == 4) cout << "   Next: " << (effects.active(DoubleScore) ? "hidden" : "");
+        if (row >= 5 && row <= 8 && !effects.active(DoubleScore)) {
+            cout << "   ";
+            cout.write(blocks[nextB][row - 5], 4);
+        }
+        if (row == 10) {
+            cout << "   Hold: " << (held < 0 ? '-' : pieceLabel(held));
+            if (holdUsed && !effects.active(UnlimitedHold)) cout << " (used)";
+        }
+        if (row == 12) cout << "   a/d Move   w Rotate   x Drop";
+        if (row == 13) cout << "   Space Hard drop   c Hold";
+        if (row == 14) cout << "   p Pause   q Quit";
+        if (row == 16 && paused) cout << "   *** PAUSED ***";
+        if (row == 16 && gameOver) cout << "   *** GAME OVER ***";
+        if (row == 17 && gameOver) cout << "   r: play again   q: quit";
+        cout << '\n';
+    }
+    if (!offer.empty()) {
+        const char* tiers[] = {"Thuong", "Hiem", "Su thi", "Du phong"};
+        cout << "Choose a card (1-3) | 0 Skip";
+        if (!rerollUsed) cout << " | r Reroll";
+        cout << '\n';
+        for (size_t i = 0; i < offer.size(); ++i) {
+            cout << i + 1 << ". ";
+            if (offer[i] == Skip) {
+                cout << "Bo qua\n";
+                continue;
+            }
+            const auto& info = cards[offer[i]];
+            cout << '[' << tiers[info.tier] << "] " << info.name << " (";
+            if (info.seconds == 0) cout << "instant";
+            else if (info.seconds < 0) cout << "permanent";
+            else cout << info.seconds << 's';
+            cout << ") - " << info.effect << '\n';
+        }
+    }
+    for (int i = Greed; i <= Steady; ++i) {
+        const int remaining = effects.timeLeft(static_cast<Card>(i));
+        if (remaining == 0) continue;
+        cout << "  " << cards[i].name << " (";
+        if (remaining < 0) cout << "permanent";
+        else cout << (remaining + 999) / 1000 << 's';
+        cout << ')';
+    }
+    cout << '\n';
+    if (messageMs > 0) cout << message << '\n';
+    cout << flush;
+}
+
+int fallInterval() {
+    const int base = max(80, 500 - (level - 1) * 45);
+    return base * 100 / effects.speedPercent();
+}
+
+int main() {
 #ifndef _WIN32
     TerminalInput terminal;
     if (!terminal.enable()) {
@@ -241,69 +526,86 @@ int main()
     }
 #endif
     using Clock = std::chrono::steady_clock;
-    const std::chrono::milliseconds fallInterval(500);
-    srand(time(0));
+    using Milliseconds = std::chrono::milliseconds;
+    srand(time(nullptr));
+    loadProgress();
     newGame();
     draw();
 
-    auto nextFall = Clock::now() + fallInterval;
+    auto last = Clock::now();
+    auto lastDraw = last;
+    int fallMs = 0;
     while (true) {
-        int key = readKey();
+        const auto now = Clock::now();
+        const int elapsed = static_cast<int>(std::chrono::duration_cast<Milliseconds>(now - last).count());
+        last = now;
+        const int key = readKey();
         if (key == 'q' || key == 'Q') break;
+        bool redraw = false;
 
-        // Hết ván: chỉ chờ người chơi bấm r để chơi lại (hoặc q để thoát)
         if (gameOver) {
             if (key == 'r' || key == 'R') {
                 newGame();
-                nextFall = Clock::now() + fallInterval;
-                draw();
+                fallMs = 0;
+                redraw = true;
             }
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            continue;
-        }
-
-        if (key == 'p' || key == 'P') {
+        } else if (!offer.empty()) {
+            if (key >= '1' && key <= '3') {
+                pickCard(offer[key - '1']);
+                redraw = true;
+            } else if (key == '0') {
+                pickCard(Skip);
+                redraw = true;
+            } else if ((key == 'r' || key == 'R') && !rerollUsed) {
+                rerollUsed = true;
+                offer = effects.offer(level, cardRng);
+                redraw = true;
+            }
+        } else if (key == 'p' || key == 'P') {
             paused = !paused;
-            // Tiếp tục chơi thì khối chờ trọn một nhịp rồi mới rơi, không bị rơi ngay lập tức
-            nextFall = Clock::now() + fallInterval;
-            draw();
-        }
-        if (paused) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            continue;
-        }
-
-        const bool fall = Clock::now() >= nextFall;
-        int dx = 0;
-        if (key == 'a' || key == 'A') dx = -1;
-        if (key == 'd' || key == 'D') dx = 1;
-        const bool lower = key == 'x' || key == 'X';
-        const bool rotateKey = key == 'w' || key == 'W';
-        const bool hardDrop = key == ' ';
-
-        if (fall || dx || lower || rotateKey || hardDrop) {
-            boardDelBlock();
-            if (rotateKey) tryRotate();
-            if (dx && canMove(dx, 0, rotation)) x += dx;
-            if (hardDrop) {
-                while (canMove(0, 1, rotation)) y++;
-                block2Board();
-                removeLine();
-                spawnBlock();
-                if (!canMove(0, 0, rotation)) gameOver = true;
-            } else if ((fall || lower) && canMove(0, 1, rotation)) {
-                y++;
-            } else if (fall) {
-                block2Board();
-                removeLine();
-                spawnBlock();
-                if (!canMove(0, 0, rotation)) gameOver = true;
+            fallMs = 0;
+            redraw = true;
+        } else if (!paused) {
+            redraw = effects.tick(elapsed);
+            ghostMs = max(0, ghostMs - elapsed);
+            messageMs = max(0, messageMs - elapsed);
+            if (level < 5) greedMs = 0;
+            else if (effects.active(Greed) && !(achievements & 2u)) {
+                greedMs += elapsed;
+                if (greedMs >= 60000) {
+                    achieve(2u, "60 seconds with Tham lam at level 5+");
+                }
             }
-            if (fall || hardDrop) nextFall = Clock::now() + fallInterval;
-            block2Board();
-            draw();
+            fallMs += elapsed;
+            const bool fall = fallMs >= fallInterval();
+            int dx = 0;
+            if (key == 'a' || key == 'A') dx = -1;
+            if (key == 'd' || key == 'D') dx = 1;
+            if (effects.active(Reverse)) dx = -dx;
+            const bool lower = key == 'x' || key == 'X';
+            const bool rotateKey = key == 'w' || key == 'W';
+            if ((key == 'c' || key == 'C') && holdPiece()) redraw = true;
+            if (activePiece && (fall || dx || lower || rotateKey || key == ' ')) {
+                if (rotateKey) tryRotate();
+                if (dx && canMove(dx, 0, rotation)) x += dx;
+                if (key == ' ') {
+                    while (canMove(0, 1, rotation)) ++y;
+                    lockPiece();
+                } else if ((fall || lower) && canMove(0, 1, rotation)) {
+                    ++y;
+                } else if (fall) {
+                    lockPiece();
+                }
+                if (fall || key == ' ') fallMs = 0;
+                redraw = true;
+            }
+            if (now - lastDraw >= Milliseconds(200)) redraw = true;
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        if (redraw) {
+            draw();
+            lastDraw = Clock::now();
+        }
+        std::this_thread::sleep_for(Milliseconds(10));
     }
     return 0;
 }

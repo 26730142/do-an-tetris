@@ -15,14 +15,14 @@ Mở Terminal hoặc PowerShell tại thư mục gốc của dự án (`do-an-te
 ### macOS
 
 ```sh
-clang++ src/main.cpp -o tetris
+clang++ -std=c++11 src/main.cpp -o tetris
 ./tetris
 ```
 
 ### Windows
 
 ```powershell
-g++ src/main.cpp -o tetris.exe
+g++ -std=c++11 src/main.cpp -o tetris.exe
 .\tetris.exe
 ```
 
@@ -33,9 +33,23 @@ Trong cửa sổ chạy game:
 - **↓** hoặc `x`: hạ khối một ô.
 - **↑** hoặc `w`: xoay khối theo chiều kim đồng hồ.
 - `Space`: thả khối xuống ngay lập tức.
+- `c`: cất hoặc đổi khối đang rơi. Thông thường dùng một lần trước khi khóa khối.
 - `p`: tạm dừng / chơi tiếp.
 - `r`: chơi lại khi đã thua (Game Over).
 - `q`: thoát game.
+
+## Thẻ và điểm
+
+Hai hằng số trong [`src/config.h`](src/config.h) có thể chỉnh trước khi biên dịch:
+
+- `rowsPerOffer` mặc định là 10. Khi chạm mốc, game tăng một cấp và mở lượt chọn thẻ.
+- `pieceTypes` mặc định là 7. Túi dùng số loại đầu tiên trong danh mục `I, O, T, S, Z, J, L` ở `src/main.cpp`. Ví dụ, đặt 4 để chỉ dùng `I, O, T, S`.
+
+Ở màn chọn thẻ, bấm `1`–`3` để chọn, `0` để bỏ qua, hoặc `r` để rút lại một lần mỗi ván. Hàng do hiệu ứng thẻ xóa không tính vào mốc nhận thẻ.
+
+Mỗi ô ưu tiên rút theo trọng số Thường 60, Hiếm 30 và Sử thi 10. Khi một tier hết ứng viên, game chỉ dùng trọng số của các tier còn lại. Game loại thẻ trùng hoặc xung đột với thẻ đang hiệu lực, rồi bổ sung thẻ dự phòng nếu thiếu. Đồng hồ hiệu ứng chỉ chạy khi đang chơi.
+
+Kỷ lục, tổng hàng đã xóa và tiến độ khám phá được lưu trong `save.txt` tại thư mục chạy game.
 
 ## Quy ước làm việc với Git
 
