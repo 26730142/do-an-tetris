@@ -43,7 +43,7 @@ Trong cửa sổ chạy game:
 Hai hằng số trong [`src/config.h`](src/config.h) có thể chỉnh trước khi biên dịch:
 
 - `rowsPerOffer` mặc định là 10. Khi chạm mốc, game tăng một cấp và mở lượt chọn thẻ.
-- `pieceTypes` mặc định là 7. Túi dùng số loại đầu tiên trong danh mục `I, O, T, S, Z, J, L` ở `src/main.cpp`. Ví dụ, đặt 4 để chỉ dùng `I, O, T, S`.
+- `pieceTypes` mặc định là 7. Túi dùng số loại đầu tiên trong danh mục `I, O, T, S, Z, J, L` ở `src/game.h`. Ví dụ, đặt 4 để chỉ dùng `I, O, T, S`.
 
 Ở màn chọn thẻ, bấm `1`–`3` để chọn, `0` để bỏ qua, hoặc `r` để rút lại một lần mỗi ván. Hàng do hiệu ứng thẻ xóa không tính vào mốc nhận thẻ.
 
