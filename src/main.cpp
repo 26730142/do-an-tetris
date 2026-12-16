@@ -462,8 +462,15 @@ void draw() {
         if (row == 1 && previousBest > 0 && score <= previousBest) {
             cout << "   " << previousBest - score + 1 << " points to beat your record";
         }
-        if (row == 2) cout << "   Level " << level << " | Lines " << naturalRows
-                           << " | Reward in " << GameConfig::rowsPerOffer - naturalRows % GameConfig::rowsPerOffer;
+        if (row == 2) {
+            cout << "   Level " << level << " | Lines " << naturalRows;
+            if (!offer.empty()) {
+                cout << " | Đang chọn thẻ";
+            } else {
+                cout << " | Tiến độ nhận thẻ: " << naturalRows % GameConfig::rowsPerOffer
+                     << '/' << GameConfig::rowsPerOffer << " hàng";
+            }
+        }
         if (row == 3) cout << "   Lifetime lines " << lifetimeRows;
         if (row == 4) cout << "   Next: " << (effects.active(DoubleScore) ? "hidden" : "");
         if (row >= 5 && row <= 8 && !effects.active(DoubleScore)) {
