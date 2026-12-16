@@ -209,10 +209,25 @@ unsigned discoveries = 0;
 unsigned achievements = 0;
 long long highScore = 0;
 long long lifetimeRows = 0;
+vector<long long> scoreHistory;
 const char* savePath = "local-state.json";
 
 bool readJsonChar(istream& input, char expected) {
     return (input >> ws).get() == expected;
+}
+
+bool readScoreHistory(istream& input, vector<long long>& history) {
+    if (!readJsonChar(input, '[')) return false;
+    if ((input >> ws).peek() != ']') {
+        do {
+            long long points;
+            if (!(input >> points) || points < 0) return false;
+            history.push_back(points);
+            if ((input >> ws).peek() != ',') break;
+            input.get();
+        } while (true);
+    }
+    return readJsonChar(input, ']');
 }
 
 void loadProgress() {
@@ -220,12 +235,20 @@ void loadProgress() {
     if (!readJsonChar(input, '{')) return;
 
     map<string, long long> values;
+    vector<long long> history;
+    bool hasScoreHistory = false;
     while (true) {
         string key;
-        long long value;
         if (!readJsonChar(input, '"') || !getline(input, key, '"') ||
-            !readJsonChar(input, ':') || !(input >> value) || value < 0 ||
-            !values.emplace(key, value).second) return;
+            !readJsonChar(input, ':')) return;
+
+        if (key == "scoreHistory") {
+            if (hasScoreHistory || !readScoreHistory(input, history)) return;
+            hasScoreHistory = true;
+        } else {
+            long long value;
+            if (!(input >> value) || value < 0 || !values.emplace(key, value).second) return;
+        }
         if ((input >> ws).peek() != ',') break;
         input.get();
     }
@@ -234,6 +257,7 @@ void loadProgress() {
         !values.count("highScore") || !values.count("lifetimeRows") ||
         !values.count("discoveries") || !values.count("achievements")) return;
 
+    scoreHistory = std::move(history);
     highScore = values.at("highScore");
     lifetimeRows = values.at("lifetimeRows");
     discoveries = static_cast<unsigned>(values.at("discoveries") & ((1u << SynergyCount) - 1));
@@ -252,8 +276,13 @@ void saveProgress() {
            << "  \"highScore\": " << highScore << ",\n"
            << "  \"lifetimeRows\": " << lifetimeRows << ",\n"
            << "  \"discoveries\": " << discoveries << ",\n"
-           << "  \"achievements\": " << achievements << "\n"
-           << "}\n";
+           << "  \"achievements\": " << achievements << ",\n"
+           << "  \"scoreHistory\": [";
+    for (size_t i = 0; i < scoreHistory.size(); ++i) {
+        if (i != 0) output << ", ";
+        output << scoreHistory[i];
+    }
+    output << "]\n}\n";
     output.close();
 
     if (output) {
@@ -495,8 +524,27 @@ void draw() {
         }
     }
 
+    constexpr int leaderboardSize = 10;
+    long long topScores[leaderboardSize];
+    int rankedCount = 0;
+    if (gameOver) {
+        rankedCount = static_cast<int>(
+            partial_sort_copy(scoreHistory.begin(), scoreHistory.end(),
+                              topScores, topScores + leaderboardSize,
+                              [](long long a, long long b) { return a > b; }) - topScores);
+    }
+
     for (int row = 0; row < H; ++row) {
         cout.write(display[row], rightWall + 1);
+        if (gameOver && row >= 4 && row < 5 + leaderboardSize) {
+            const int rankIndex = row - 5;
+            if (row == 4) cout << "   Bảng xếp hạng (Top " << leaderboardSize << ')';
+            else if (rankIndex < rankedCount) {
+                cout << "   " << rankIndex + 1 << ". " << topScores[rankIndex] << " điểm";
+            }
+            cout << '\n';
+            continue;
+        }
         if (row == 0) cout << "   Score " << score << " | Best " << highScore;
         if (row == 1 && previousBest > 0 && score <= previousBest) {
             cout << "   " << previousBest - score + 1 << " points to beat your record";
@@ -593,6 +641,7 @@ int main() {
         const int key = readKey();
         if (key == 'q' || key == 'Q') break;
         bool redraw = false;
+        const bool wasGameOver = gameOver;
 
         if (gameOver) {
             if (key == 'r' || key == 'R') {
@@ -651,6 +700,11 @@ int main() {
                 redraw = true;
             }
             if (now - lastDraw >= Milliseconds(200)) redraw = true;
+        }
+        if (gameOver && !wasGameOver) {
+            scoreHistory.push_back(score);
+            saveProgress();
+            redraw = true;
         }
         if (redraw) {
             draw();
