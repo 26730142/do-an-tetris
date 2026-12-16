@@ -12,6 +12,8 @@
 
 #ifdef _WIN32
 #include <conio.h>
+#define NOMINMAX
+#include <windows.h>
 
 int readKey() {
     if (!_kbhit()) return -1;
@@ -481,21 +483,21 @@ void draw() {
         cout << '\n';
     }
     if (!offer.empty()) {
-        const char* tiers[] = {"Thuong", "Hiem", "Su thi", "Du phong"};
-        cout << "Choose a card (1-3) | 0 Skip";
-        if (!rerollUsed) cout << " | r Reroll";
+        const char* tiers[] = {"Thường", "Hiếm", "Sử thi", "Dự phòng"};
+        cout << "Chọn thẻ (1-3) | 0 Bỏ qua";
+        if (!rerollUsed) cout << " | r Rút lại";
         cout << '\n';
         for (size_t i = 0; i < offer.size(); ++i) {
             cout << i + 1 << ". ";
             if (offer[i] == Skip) {
-                cout << "Bo qua\n";
+                cout << "Bỏ qua\n";
                 continue;
             }
             const auto& info = cards[offer[i]];
             cout << '[' << tiers[info.tier] << "] " << info.name << " (";
-            if (info.seconds == 0) cout << "instant";
-            else if (info.seconds < 0) cout << "permanent";
-            else cout << info.seconds << 's';
+            if (info.seconds == 0) cout << "Tức thì";
+            else if (info.seconds < 0) cout << "Cả ván";
+            else cout << info.seconds << " giây";
             cout << ") - " << info.effect << '\n';
         }
     }
@@ -503,8 +505,8 @@ void draw() {
         const int remaining = effects.timeLeft(static_cast<Card>(i));
         if (remaining == 0) continue;
         cout << "  " << cards[i].name << " (";
-        if (remaining < 0) cout << "permanent";
-        else cout << (remaining + 999) / 1000 << 's';
+        if (remaining < 0) cout << "Cả ván";
+        else cout << (remaining + 999) / 1000 << " giây";
         cout << ')';
     }
     cout << '\n';
@@ -518,7 +520,10 @@ int fallInterval() {
 }
 
 int main() {
-#ifndef _WIN32
+#ifdef _WIN32
+    const UINT originalOutputCodePage = GetConsoleOutputCP();
+    SetConsoleOutputCP(CP_UTF8);
+#else
     TerminalInput terminal;
     if (!terminal.enable()) {
         cerr << "Run the game in a terminal.\n";
@@ -573,7 +578,7 @@ int main() {
             else if (effects.active(Greed) && !(achievements & 2u)) {
                 greedMs += elapsed;
                 if (greedMs >= 60000) {
-                    achieve(2u, "60 seconds with Tham lam at level 5+");
+                    achieve(2u, "Giữ thẻ Tham lam trong 60 giây từ cấp 5 trở lên");
                 }
             }
             fallMs += elapsed;
@@ -607,5 +612,8 @@ int main() {
         }
         std::this_thread::sleep_for(Milliseconds(10));
     }
+#ifdef _WIN32
+    if (originalOutputCodePage != 0) SetConsoleOutputCP(originalOutputCodePage);
+#endif
     return 0;
 }
