@@ -2,6 +2,26 @@
 
 Trò chơi Tetris viết bằng C++ và chạy trong cửa sổ dòng lệnh. Người chơi di chuyển các khối đang rơi để lấp đầy hàng.
 
+## Tính năng bổ sung
+
+Các tính năng được bổ sung chính:
+
+- Hỗ trợ terminal macOS, phím mũi tên và hướng dẫn phím ngay trong game.
+- Túi xáo 7 loại khối, xoay sát tường, thả nhanh, bóng vị trí rơi, xem khối kế tiếp và giữ khối.
+- Tạm dừng, chơi tiếp và bắt đầu ván mới từ màn hình Game Over.
+- Tính điểm và tăng cấp, chọn thẻ hiệu ứng với giao diện tiếng Việt, theo dõi tiến độ nhận thẻ, khám phá kết hợp thẻ và mở khóa thành tựu.
+- Lưu tiến độ và lịch sử điểm cục bộ, hiển thị bảng xếp hạng 10 điểm cao nhất.
+
+## Cấu trúc mã nguồn
+
+| Tệp trong `src/` | Vai trò |
+| --- | --- |
+| `main.cpp` | Khởi tạo và chạy vòng lặp chính |
+| `game.h`, `config.h` | Luật chơi, trạng thái ván và cấu hình |
+| `cards.h` | Danh mục, rút thẻ và quản lý hiệu ứng |
+| `render.h`, `terminal.h` | Hiển thị, nhập phím và thiết lập terminal |
+| `progress.h` | Đọc và ghi tiến độ, kỷ lục và lịch sử điểm |
+
 ## Yêu cầu công cụ
 
 - Trình biên dịch hỗ trợ **C++11 trở lên**.
@@ -42,7 +62,7 @@ Trong cửa sổ chạy game:
 
 Hai hằng số trong [`src/config.h`](src/config.h) có thể chỉnh trước khi biên dịch:
 
-- `rowsPerOffer` mặc định là 10. Khi chạm mốc, game tăng một cấp và mở lượt chọn thẻ.
+- `rowsPerOffer` mặc định là 3. Khi chạm mốc, game tăng một cấp và mở lượt chọn thẻ.
 - `pieceTypes` mặc định là 7. Túi dùng số loại đầu tiên trong danh mục `I, O, T, S, Z, J, L` ở `src/game.h`. Ví dụ, đặt 4 để chỉ dùng `I, O, T, S`.
 
 Ở màn chọn thẻ, bấm `1`–`3` để chọn, `0` để bỏ qua, hoặc `r` để rút lại một lần mỗi ván. Hàng do hiệu ứng thẻ xóa không tính vào mốc nhận thẻ.
