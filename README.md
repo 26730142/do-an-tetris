@@ -49,7 +49,7 @@ Hai hằng số trong [`src/config.h`](src/config.h) có thể chỉnh trước 
 
 Mỗi ô ưu tiên rút theo trọng số Thường 60, Hiếm 30 và Sử thi 10. Khi một tier hết ứng viên, game chỉ dùng trọng số của các tier còn lại. Game loại thẻ trùng hoặc xung đột với thẻ đang hiệu lực, rồi bổ sung thẻ dự phòng nếu thiếu. Đồng hồ hiệu ứng chỉ chạy khi đang chơi.
 
-Kỷ lục, tổng hàng đã xóa và tiến độ khám phá được lưu trong `save.txt` tại thư mục chạy game.
+Kỷ lục, tổng hàng đã xóa và tiến độ khám phá được lưu trong `local-state.json` tại thư mục chạy game.
 
 ## Quy ước làm việc với Git
 

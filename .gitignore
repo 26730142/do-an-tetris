@@ -68,3 +68,4 @@ Testing/
 .cache/
 tetris
 /save.txt
+/local-state.json

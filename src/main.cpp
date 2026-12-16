@@ -2,11 +2,13 @@
 #include "config.h"
 
 #include <chrono>
+#include <cstdio>
 #include <fstream>
 #include <string>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
+#include <map>
 #include <thread>
 #include <utility>
 
@@ -207,24 +209,61 @@ unsigned discoveries = 0;
 unsigned achievements = 0;
 long long highScore = 0;
 long long lifetimeRows = 0;
-const char* savePath = "save.txt";
+const char* savePath = "local-state.json";
+
+bool readJsonChar(istream& input, char expected) {
+    return (input >> ws).get() == expected;
+}
 
 void loadProgress() {
     ifstream input(savePath);
-    long long best, rows;
-    unsigned found, earned;
-    if (input >> best >> rows >> found >> earned) {
-        highScore = max(0LL, best);
-        lifetimeRows = max(0LL, rows);
-        discoveries = found & ((1u << SynergyCount) - 1);
-        achievements = earned & 3u;
+    if (!readJsonChar(input, '{')) return;
+
+    map<string, long long> values;
+    while (true) {
+        string key;
+        long long value;
+        if (!readJsonChar(input, '"') || !getline(input, key, '"') ||
+            !readJsonChar(input, ':') || !(input >> value) || value < 0 ||
+            !values.emplace(key, value).second) return;
+        if ((input >> ws).peek() != ',') break;
+        input.get();
     }
+
+    if (!readJsonChar(input, '}') || (input >> ws).peek() != char_traits<char>::eof() ||
+        !values.count("highScore") || !values.count("lifetimeRows") ||
+        !values.count("discoveries") || !values.count("achievements")) return;
+
+    highScore = values.at("highScore");
+    lifetimeRows = values.at("lifetimeRows");
+    discoveries = static_cast<unsigned>(values.at("discoveries") & ((1u << SynergyCount) - 1));
+    achievements = static_cast<unsigned>(values.at("achievements") & 3u);
 }
 
 void saveProgress() {
-    ofstream output(savePath);
-    output << highScore << '\n' << lifetimeRows << '\n'
-           << discoveries << '\n' << achievements << '\n';
+#ifdef _WIN32
+    const auto processId = GetCurrentProcessId();
+#else
+    const auto processId = getpid();
+#endif
+    const string tempPath = string(savePath) + "." + to_string(processId) + ".tmp";
+    ofstream output(tempPath);
+    output << "{\n"
+           << "  \"highScore\": " << highScore << ",\n"
+           << "  \"lifetimeRows\": " << lifetimeRows << ",\n"
+           << "  \"discoveries\": " << discoveries << ",\n"
+           << "  \"achievements\": " << achievements << "\n"
+           << "}\n";
+    output.close();
+
+    if (output) {
+#ifdef _WIN32
+        if (MoveFileExA(tempPath.c_str(), savePath, MOVEFILE_REPLACE_EXISTING)) return;
+#else
+        if (std::rename(tempPath.c_str(), savePath) == 0) return;
+#endif
+    }
+    std::remove(tempPath.c_str());
 }
 
 void notify(const string& text) {
